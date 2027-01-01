@@ -31,7 +31,7 @@ sealed class MainForm : Form
             Activate();
         };
         Tray.Quit = () => { Runner.SetPaused(true); Close(); };
-        Resize += (_, _) => { if (WindowState == FormWindowState.Minimized && Runner.Active) Hide(); };
+        Resize += (_, _) => { if (WindowState == FormWindowState.Minimized && Tray.Busy) Hide(); };
         FormClosing += (_, e) =>
         {
             bool switching = Settings.Current.Modern;

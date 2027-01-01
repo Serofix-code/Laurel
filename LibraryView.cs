@@ -10,6 +10,7 @@ sealed class LibraryView : UserControl
     readonly ComboBox sort = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 170, FlatStyle = FlatStyle.Flat };
     readonly Button refresh = new() { Text = "Refresh", AutoSize = true };
     readonly Button modern = new() { Text = "Modern view", AutoSize = true };
+    readonly Button hoursButton = new() { Text = "Farm hours", AutoSize = true };
     readonly Button queueButton = new() { Text = "Queue", AutoSize = true };
     readonly Button historyButton = new() { Text = "History", AutoSize = true };
     readonly Button update = new() { AutoSize = true, Visible = false };
@@ -38,7 +39,7 @@ sealed class LibraryView : UserControl
         sort.SelectedIndex = Math.Clamp(Settings.Current.Sort, 0, sort.Items.Count - 1);
 
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(3) };
-        bar.Controls.AddRange(new Control[] { search, filter, sort, refresh, dark, modern, queueButton, historyButton, update });
+        bar.Controls.AddRange(new Control[] { search, filter, sort, refresh, dark, modern, hoursButton, queueButton, historyButton, update });
         Controls.Add(view);
         Controls.Add(bar);
         Controls.Add(status);
@@ -54,6 +55,7 @@ sealed class LibraryView : UserControl
         dark.CheckedChanged += (_, _) => { Settings.Current.Dark = dark.Checked; Theme.Apply(FindForm()); };
         view.ItemActivate += (_, _) => OpenSelected();
         modern.Click += (_, _) => SwitchView?.Invoke();
+        hoursButton.Click += (_, _) => HoursForm.Open();
         queueButton.Click += (_, _) => TimedForm.Open();
         historyButton.Click += (_, _) => HistoryForm.Open();
         update.Click += (_, _) => Updates.Show();

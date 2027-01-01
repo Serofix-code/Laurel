@@ -1,5 +1,6 @@
 using Microsoft.Win32;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Laurel;
 
@@ -110,6 +111,24 @@ static class Steam
         return uint.TryParse(Path.GetFileName(newest), out uint id) ? id : 0;
     }
 
+    // hours Steam has recorded for each game on this PC's account
+    public static Dictionary<uint, double> Hours()
+    {
+        var hours = new Dictionary<uint, double>();
+        try
+        {
+            string text = File.ReadAllText(Path.Combine(Root, "userdata", AccountId().ToString(), "config", "localconfig.vdf"));
+            foreach (Match app in Regex.Matches(text, "^(\\t{5})\"(\\d+)\"\\r?\\n\\1\\{([\\s\\S]*?)\\r?\\n\\1\\}", RegexOptions.Multiline))
+            {
+                var minutes = Regex.Match(app.Groups[3].Value, "\"Playtime\"\\s+\"(\\d+)\"");
+                if (minutes.Success && uint.TryParse(app.Groups[2].Value, out uint id))
+                    hours[id] = double.Parse(minutes.Groups[1].Value) / 60;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return hours;
+    }
+
     static int Done(uint account, uint appId, List<Achievement> list)
     {
         try
@@ -196,7 +215,7 @@ static class Steam
     }
 
     // owns is null when Steam isn't running, then everything found on disk is listed
-    public static List<Game> Games(Func<uint, bool> owns)
+    public static List<Game> Games(Func<uint, bool> owns, bool all = false)
     {
         var installed = Installed();
         uint account = AccountId();
@@ -214,11 +233,11 @@ static class Steam
             if (total > 0) done = Done(account, id, list);
             else
             {
-                if (File.Exists(SchemaPath(id))) continue; // no achievements
+                if (!all && File.Exists(SchemaPath(id))) continue; // no achievements
                 var cached = LibraryCache(account, id);
-                if (cached is { Total: 0 }) continue;
+                if (!all && cached is { Total: 0 }) continue;
                 if (cached is { } c) (done, total) = c;
-                else if (!Art.HasCover(id)) continue; // tools and add-ons have no cover
+                else if (!Art.HasCover(id) && !(all && here)) continue; // tools and add-ons have no cover
                 // the store knows nothing about most servers, betas and tools
                 if (known != null && (known.Name == null || known.Type != "game")) continue;
             }

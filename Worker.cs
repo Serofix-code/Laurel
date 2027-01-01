@@ -32,9 +32,12 @@ static class Worker
             try
             {
                 var request = JsonSerializer.Deserialize<Request>(line);
-                if (steam == null) (steam, achievements, stats) = Connect(appId);
+                // just being connected is what makes the game count as running
+                if (request.Command == "play") steam ??= Open(appId);
+                else if (stats.Count == 0 && achievements.Count == 0) (steam, achievements, stats) = Connect(appId);
                 reply = request.Command switch
                 {
+                    "play" => new Reply(Message: "Running."),
                     "state" => State(steam, achievements, stats),
                     "icons" => Icons(steam, request.Ids),
                     "backup" => MakeBackup(steam, appId, achievements, stats),
@@ -51,7 +54,7 @@ static class Worker
         steam?.Dispose();
     }
 
-    static (SteamClient, List<Achievement>, List<Stat>) Connect(uint appId)
+    static SteamClient Open(uint appId)
     {
         Environment.SetEnvironmentVariable("SteamAppId", appId.ToString());
         var steam = new SteamClient();
@@ -60,6 +63,12 @@ static class Worker
             steam.Dispose();
             throw new Exception("This account doesn't own this game.");
         }
+        return steam;
+    }
+
+    static (SteamClient, List<Achievement>, List<Stat>) Connect(uint appId)
+    {
+        var steam = Open(appId);
         steam.RequestStats();
 
         // Steam writes the achievement list to disk if it didn't have it yet
@@ -177,6 +186,8 @@ static class Worker
             }
             finally { turn.Release(); }
         }
+
+        public bool Alive => !process.HasExited;
 
         // closing the helper is what makes Steam stop showing the game as running
         public void Dispose()

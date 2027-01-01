@@ -67,6 +67,7 @@ sealed class GameView : UserControl
         bar.Controls.Add(Button("Restore", Restore));
         bar.Controls.Add(Button("Save to Steam (Ctrl+S)", () => _ = Save()));
         bar.Controls.Add(Button("Timed unlock", () => _ = StartTimed()));
+        bar.Controls.Add(Button("Farm hours", () => HoursForm.Open(appId), false));
         bar.Controls.Add(Button("Queue", TimedForm.Open, false));
         bar.Controls.Add(Button("History", HistoryForm.Open, false));
         retry = Button("Try again", () => _ = Reconnect(), false);

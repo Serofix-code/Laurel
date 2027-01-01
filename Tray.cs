@@ -14,13 +14,16 @@ static class Tray
         icon = new NotifyIcon { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath), Text = "Laurel" };
         var menu = new ContextMenuStrip();
         menu.Items.Add("Open Laurel", null, (_, _) => Restore?.Invoke());
+        menu.Items.Add("Hour farming", null, (_, _) => { Restore?.Invoke(); HoursForm.Open(); });
         menu.Items.Add("Timed unlock queue", null, (_, _) => { Restore?.Invoke(); TimedForm.Open(); });
         menu.Items.Add("Pause or resume", null, (_, _) => Runner.SetPaused(!Runner.Paused));
-        menu.Items.Add("Quit", null, (_, _) => Quit?.Invoke());
+        menu.Items.Add("Quit", null, (_, _) => { Farm.StopAll(); Quit?.Invoke(); });
         icon.ContextMenuStrip = menu;
         icon.DoubleClick += (_, _) => Restore?.Invoke();
 
         Runner.Changed += Update;
+        Farm.Changed += Update;
+        Farm.Finished += message => icon.ShowBalloonTip(5000, "Laurel", message, ToolTipIcon.Info);
         Runner.Finished += message => icon.ShowBalloonTip(5000, "Laurel", message, ToolTipIcon.Info);
         Update();
     }
@@ -28,17 +31,20 @@ static class Tray
     static void Update()
     {
         // a finished balloon needs the icon to stay
-        if (Runner.Active) icon.Visible = true;
-        string text = "Laurel. " + Runner.Status();
+        if (Busy) icon.Visible = true;
+        string text = "Laurel. " + (Farm.Active ? $"Farming {Farm.Sessions.Count}. " : "") + Runner.Status();
         icon.Text = text.Length > 63 ? text[..63] : text;
     }
 
-    // asks what closing should do while a timed unlock is going, true means really quit
+    // something that should keep going in the tray
+    public static bool Busy => Runner.Active || Farm.Active;
+
+    // asks what closing should do while something is going, true means really quit
     public static bool ConfirmQuit(Action minimize)
     {
-        if (!Runner.Active || Runner.Paused) return true;
+        if (!Farm.Active && (!Runner.Active || Runner.Paused)) return true;
         var answer = MessageBox.Show(
-            "A timed unlock is running. Keep it going in the tray?\n\nNo quits, and you can resume it next time.",
+            "Laurel is still working. Keep it going in the tray?\n\nNo quits. Hour farming stops, a timed unlock can be resumed next time.",
             "Laurel", MessageBoxButtons.YesNoCancel);
         if (answer == DialogResult.Yes) minimize();
         return answer == DialogResult.No;

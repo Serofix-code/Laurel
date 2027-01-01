@@ -79,6 +79,7 @@ static class Program
             first = null;
         } while (Settings.Current.Modern != modern);
         Runner.Stop();
+        Farm.StopAll();
         Tray.Dispose();
         return 0;
     }

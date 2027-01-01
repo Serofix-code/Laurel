@@ -71,6 +71,8 @@ public partial class ModernWindow : System.Windows.Window
         BackButton.Click += (_, _) => CloseGame();
         SaveButton.Click += async (_, _) => await Save();
         TimedButton.Click += async (_, _) => await StartTimed();
+        GameHoursButton.Click += (_, _) => HoursForm.Open(game?.AppId ?? 0);
+        HoursButton.Click += (_, _) => HoursForm.Open();
         GameQueueButton.Click += (_, _) => TimedForm.Open();
         QueueButton.Click += (_, _) => TimedForm.Open();
         HistoryButton.Click += (_, _) => HistoryForm.Open();
@@ -84,7 +86,7 @@ public partial class ModernWindow : System.Windows.Window
             Activate();
         };
         Tray.Quit = () => { Runner.SetPaused(true); Close(); };
-        StateChanged += (_, _) => { if (WindowState == System.Windows.WindowState.Minimized && Runner.Active) ShowInTaskbar = false; };
+        StateChanged += (_, _) => { if (WindowState == System.Windows.WindowState.Minimized && Tray.Busy) ShowInTaskbar = false; };
         CheckButton.Click += (_, _) => CheckShown(true);
         UncheckButton.Click += (_, _) => CheckShown(false);
         StatsButton.Click += (_, _) => ShowStats(StatsPanel.Visibility != Visibility.Visible);
