@@ -76,7 +76,7 @@ public partial class ModernWindow : System.Windows.Window
         GameQueueButton.Click += (_, _) => TimedForm.Open();
         QueueButton.Click += (_, _) => TimedForm.Open();
         HistoryButton.Click += (_, _) => HistoryForm.Open();
-        UpdateButton.Click += (_, _) => Updates.Show();
+        UpdateButton.Click += async (_, _) => await Updates.Run(text => UpdateButton.Content = text == "Check for updates" ? "Updates" : text);
         padTimer.Tick += (_, _) => OnPad();
         padTimer.Start();
         Tray.Restore = () =>
@@ -145,7 +145,7 @@ public partial class ModernWindow : System.Windows.Window
     async Task ShowUpdate()
     {
         if (await Updates.Check() is { } newer && IsLoaded)
-            (UpdateButton.Content, UpdateButton.Visibility) = ($"Get {newer}", Visibility.Visible);
+            UpdateButton.Content = $"Get {newer}";
     }
 
     // ---- controller ----

@@ -18,10 +18,11 @@ Pick a game, tick the achievements you want, press Save to Steam. Unticking lock
 * Timed unlock, which gives the ticked achievements one by one over the hours you choose. Queue several games, pause and resume, and leave it in the tray
 * Hour farming. Steam counts the games as running so you get hours while you do something else, up to 32 at once
 * Optionally shows what you're farming on your Discord profile
-* Fake playing, which shows any game you type as what you're playing on Discord. Both use Discord's own entry for the game when there is one, which Discord doesn't really allow, so that's at your own risk
+* Fake playing, which shows any game you type as what you're playing on Discord
+* Recent Activity, which opens a small window under the game's program name so Discord keeps it on your profile. The Discord options use Discord's own entry for the game when there is one, which Discord doesn't really allow, so that's at your own risk
 * Finish next sorting, to see which games are quickest to complete
 * History of everything Laurel changed, with undo
-* Tells you when there is a newer version (it asks GitHub when it starts)
+* Check for updates button that downloads the newest version from here and restarts (it also asks GitHub when it starts)
 * Controller support in the modern view
 * Stats editor
 * Backup and restore

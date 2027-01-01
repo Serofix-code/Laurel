@@ -44,6 +44,7 @@ static class Discord
     public static void Update()
     {
         timer.Start();
+        StandIn.Update();
         var first = Settings.Current.Discord ? Farm.Sessions.FirstOrDefault() : null;
         string fake = Fake;
         uint game = first?.AppId ?? 0;

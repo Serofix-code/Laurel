@@ -160,7 +160,7 @@
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <TextBox x:Name="GameSearch" Width="160" Style="{StaticResource Search}" Tag="Search (Ctrl+F)" VerticalAlignment="Center" Margin="0,0,14,0"/>
-                    <Button x:Name="UpdateButton" Margin="0,0,8,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                    <Button x:Name="UpdateButton" Content="Updates" Margin="0,0,8,0" VerticalAlignment="Center"/>
                     <Button x:Name="HoursButton" Content="Farm hours" Margin="0,0,8,0" VerticalAlignment="Center"/>
                     <Button x:Name="QueueButton" Content="Queue" Margin="0,0,8,0" VerticalAlignment="Center"/>
                     <Button x:Name="HistoryButton" Content="History" Margin="0,0,8,0" VerticalAlignment="Center"/>

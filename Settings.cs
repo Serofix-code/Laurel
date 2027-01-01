@@ -10,6 +10,7 @@ class Settings
     public int Height { get; set; } = 760;
     public bool Maximized { get; set; }
     public bool Discord { get; set; }
+    public bool StandIn { get; set; }
     public int Filter { get; set; }
     public int Sort { get; set; }
     public List<uint> Favorites { get; set; } = new();

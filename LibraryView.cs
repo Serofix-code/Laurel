@@ -13,7 +13,7 @@ sealed class LibraryView : UserControl
     readonly Button hoursButton = new() { Text = "Farm hours", AutoSize = true };
     readonly Button queueButton = new() { Text = "Queue", AutoSize = true };
     readonly Button historyButton = new() { Text = "History", AutoSize = true };
-    readonly Button update = new() { AutoSize = true, Visible = false };
+    readonly Button update = new() { Text = "Check for updates", AutoSize = true };
     readonly CheckBox dark = new() { Text = "Dark mode", AutoSize = true, Checked = Settings.Current.Dark, Padding = new Padding(8, 4, 0, 0) };
     readonly ListView view = new() { Dock = DockStyle.Fill, View = View.Tile, MultiSelect = false, BorderStyle = BorderStyle.None };
     readonly ImageList images = new() { ImageSize = Art.Size, ColorDepth = ColorDepth.Depth32Bit };
@@ -58,10 +58,10 @@ sealed class LibraryView : UserControl
         hoursButton.Click += (_, _) => HoursForm.Open();
         queueButton.Click += (_, _) => TimedForm.Open();
         historyButton.Click += (_, _) => HistoryForm.Open();
-        update.Click += (_, _) => Updates.Show();
+        update.Click += async (_, _) => await Updates.Run(text => { if (!IsDisposed) update.Text = text; });
         Load += async (_, _) =>
         {
-            if (await Updates.Check() is { } newer && !IsDisposed) (update.Text, update.Visible) = ($"Get {newer}", true);
+            if (await Updates.Check() is { } newer && !IsDisposed) update.Text = $"Get {newer}";
         };
     }
 

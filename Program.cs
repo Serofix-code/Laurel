@@ -16,6 +16,12 @@ static class Program
 
         ApplicationConfiguration.Initialize();
 
+        if (args.Length == 2 && args[0] == "--standin")
+        {
+            StandIn.Show(args[1]);
+            return 0;
+        }
+
         // read only checks, they write a text file and change nothing
         if (args.Length == 2 && args[0] == "--list")
         {
@@ -53,6 +59,8 @@ static class Program
         if (args.Length == 2 && args[0] == "--open" && uint.TryParse(args[1], out uint open))
             first = new Game(open, Steam.Name(open) ?? "App " + open, false, 0, 0, -1, false);
 
+        if (args.Length == 2 && args[0] == "--updated" && int.TryParse(args[1], out int old)) Updates.AfterUpdate(old);
+
         // a second copy would farm on its own, and stopping a game in one leaves it running in the other
         using var only = new Mutex(true, Environment.GetEnvironmentVariable("LAUREL_DATA") == null ? "LaurelWindow" : null, out bool alone);
         if (!alone)
@@ -61,6 +69,8 @@ static class Program
             return 0;
         }
 
+        Updates.Tidy();
+        StandIn.Tidy();
         Settings.Current.Modern = false; // always starts in the classic view
 
         Runner.Load();
@@ -88,7 +98,9 @@ static class Program
         } while (Settings.Current.Modern != modern);
         Runner.Stop();
         Farm.StopAll();
+        StandIn.StopAll();
         Tray.Dispose();
+        Updates.Install();
         return 0;
     }
 }

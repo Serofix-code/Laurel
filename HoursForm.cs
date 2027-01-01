@@ -47,8 +47,17 @@ sealed class HoursForm : Form
             Settings.Current.Save();
             Discord.Update();
         };
+        var recent = new CheckBox { Text = "Recent Activity", AutoSize = true, Checked = Settings.Current.StandIn, Margin = new Padding(6, 7, 0, 0) };
+        recent.CheckedChanged += (_, _) =>
+        {
+            Settings.Current.StandIn = recent.Checked;
+            Settings.Current.Save();
+            Discord.Update();
+            if (recent.Checked)
+                status.Text = "Opens a small window named like the game, so Discord keeps it under Recent Activity. Only for games Discord can detect.";
+        };
         bar.Controls.AddRange(new Control[] { search, label, hours, start, stop, stopAll });
-        if (Discord.Available) bar.Controls.Add(discord);
+        if (Discord.Available) bar.Controls.AddRange(new Control[] { discord, recent });
 
         var split = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2 };
         split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));

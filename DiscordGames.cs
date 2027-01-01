@@ -9,6 +9,7 @@ static class DiscordGames
     {
         public Dictionary<uint, string> Steam { get; set; } = new();
         public Dictionary<string, string> Names { get; set; } = new();
+        public Dictionary<string, string> Programs { get; set; } = new();
     }
 
     static string FilePath => Path.Combine(Settings.Folder, "discord-games.json");
@@ -18,6 +19,7 @@ static class DiscordGames
     // null when Discord doesn't know the game, or the list can't be fetched
     public static string Find(uint appId) => Known().Steam.GetValueOrDefault(appId);
     public static string Find(string name) => Known().Names.GetValueOrDefault(name);
+    public static string Program(string discordId) => Known().Programs.GetValueOrDefault(discordId);
     public static string[] Names() => Known().Names.Keys.ToArray();
 
     static Saved Known()
@@ -35,7 +37,7 @@ static class DiscordGames
     static Saved Load()
     {
         var saved = Read();
-        if (saved.Names.Count > 0 && File.GetLastWriteTimeUtc(FilePath) > DateTime.UtcNow.AddDays(-7)) return saved;
+        if (saved.Programs.Count > 0 && File.GetLastWriteTimeUtc(FilePath) > DateTime.UtcNow.AddDays(-7)) return saved;
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
@@ -45,6 +47,7 @@ static class DiscordGames
             foreach (var app in doc.RootElement.EnumerateArray())
             {
                 string discord = app.GetProperty("id").GetString();
+                if (Windows(app) is { } program) found.Programs[discord] = program;
                 found.Names.TryAdd(app.GetProperty("name").GetString(), discord);
                 if (app.TryGetProperty("aliases", out var aliases) && aliases.ValueKind == JsonValueKind.Array)
                     foreach (var alias in aliases.EnumerateArray()) found.Names.TryAdd(alias.GetString(), discord);
@@ -63,6 +66,19 @@ static class DiscordGames
         {
             return saved; // an old list is better than none
         }
+    }
+
+    // the program Discord looks for on Windows, leaving out launchers and special patterns
+    static string Windows(JsonElement app)
+    {
+        if (!app.TryGetProperty("executables", out var list) || list.ValueKind != JsonValueKind.Array) return null;
+        return list.EnumerateArray()
+            .Where(e => e.TryGetProperty("os", out var os) && os.GetString() == "win32"
+                && !(e.TryGetProperty("is_launcher", out var launcher) && launcher.GetBoolean()))
+            .Select(e => e.GetProperty("name").GetString())
+            .Where(n => n.IndexOfAny(new[] { '>', '*', '?' }) < 0)
+            .OrderByDescending(n => n.Count(c => c == '/'))
+            .FirstOrDefault();
     }
 
     static Saved Read()
