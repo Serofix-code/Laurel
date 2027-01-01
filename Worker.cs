@@ -117,12 +117,16 @@ static class Worker
     {
         if (!request.NoBackup) MakeBackup(steam, appId, achievements, stats);
         int total = 0, failed = 0;
+        var done = new List<Change>();
+        string game = Steam.Name(appId) ?? "App " + appId;
 
         foreach (var s in stats.Where(s => !s.Protected))
             if (request.Stats?.GetValueOrDefault(s.Id) is { } value && value != Read(steam, s))
             {
                 total++;
+                string before = Read(steam, s);
                 if (!Write(steam, s, value)) failed++;
+                else done.Add(new Change(DateTime.Now, appId, game, s.Id, s.Name, false, true, before, value));
             }
 
         foreach (var a in achievements.Where(a => !a.Protected))
@@ -131,10 +135,12 @@ static class Worker
             {
                 total++;
                 if (!(want ? steam.Unlock(a.Id) : steam.Lock(a.Id))) failed++;
+                else done.Add(new Change(DateTime.Now, appId, game, a.Id, a.Name, want, false, null, null));
             }
 
         if (total == 0) return new Reply(Message: "Nothing to change.");
         if (!steam.Store()) return new Reply(Error: "Steam refused to save.");
+        if (done.Count > 0) History.Add(done);
         Thread.Sleep(1000);
         return new Reply(Message: failed > 0 ? $"Saved, but Steam refused {failed} of {total}." : $"Saved {total} changes.");
     }

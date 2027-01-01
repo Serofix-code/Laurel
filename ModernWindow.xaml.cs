@@ -33,10 +33,9 @@ public partial class ModernWindow : System.Windows.Window
     bool busy;
     int iconTries;
     readonly DispatcherTimer iconTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
-    readonly DispatcherTimer timedTimer = new() { Interval = TimeSpan.FromSeconds(1) };
-    readonly Queue<(AchievementRow Row, TimeSpan Wait)> queue = new();
-    DateTime nextUnlock;
-    int timedTotal, timedFailed;
+    readonly DispatcherTimer padTimer = new() { Interval = TimeSpan.FromMilliseconds(40) };
+    readonly Pad pad = new();
+    int focus = -1;
 
     public ModernWindow() : this(null) { }
 
@@ -47,12 +46,12 @@ public partial class ModernWindow : System.Windows.Window
         Width = Math.Max(MinWidth, settings.Width);
         Height = Math.Max(MinHeight, settings.Height);
         if (settings.Maximized) WindowState = System.Windows.WindowState.Maximized;
-        filter = Math.Clamp(settings.Filter, 0, 5);
-        sort = Math.Clamp(settings.Sort, 0, 3);
+        filter = Math.Clamp(settings.Filter, 0, 6);
+        sort = Math.Clamp(settings.Sort, 0, 4);
 
-        Choices(Filters, "filter", new[] { "All games", "Favorites", "Installed", "Not finished", "Finished", "Has protected" },
+        Choices(Filters, "filter", new[] { "All games", "Favorites", "Installed", "Not finished", "Finished", "Has protected", "PlayStation" },
             filter, i => { filter = settings.Filter = i; Fill(); });
-        Choices(Sorts, "sort", new[] { "Name", "Closest to finished", "Most achievements", "Recently opened" },
+        Choices(Sorts, "sort", new[] { "Name", "Closest to finished", "Most achievements", "Recently opened", "Finish next" },
             sort, i => { sort = settings.Sort = i; Fill(); });
         Choices(RowFilters, "rows", new[] { "All", "Locked", "Unlocked", "Hidden", "Protected" }, 0, i => { rowFilter = i; FillRows(); });
         Choices(RowSorts, "order", new[] { "Game order", "Rarest", "Name" }, 0, i => { rowSort = i; FillRows(); });
@@ -72,7 +71,20 @@ public partial class ModernWindow : System.Windows.Window
         BackButton.Click += (_, _) => CloseGame();
         SaveButton.Click += async (_, _) => await Save();
         TimedButton.Click += async (_, _) => await StartTimed();
-        StopButton.Click += (_, _) => StopTimed("Stopped.");
+        GameQueueButton.Click += (_, _) => TimedForm.Open();
+        QueueButton.Click += (_, _) => TimedForm.Open();
+        HistoryButton.Click += (_, _) => HistoryForm.Open();
+        UpdateButton.Click += (_, _) => Updates.Show();
+        padTimer.Tick += (_, _) => OnPad();
+        padTimer.Start();
+        Tray.Restore = () =>
+        {
+            ShowInTaskbar = true;
+            if (WindowState == System.Windows.WindowState.Minimized) WindowState = System.Windows.WindowState.Normal;
+            Activate();
+        };
+        Tray.Quit = () => { Runner.SetPaused(true); Close(); };
+        StateChanged += (_, _) => { if (WindowState == System.Windows.WindowState.Minimized && Runner.Active) ShowInTaskbar = false; };
         CheckButton.Click += (_, _) => CheckShown(true);
         UncheckButton.Click += (_, _) => CheckShown(false);
         StatsButton.Click += (_, _) => ShowStats(StatsPanel.Visibility != Visibility.Visible);
@@ -85,23 +97,23 @@ public partial class ModernWindow : System.Windows.Window
         RestoreButton.Click += (_, _) => Restore();
         RetryButton.Click += async (_, _) => { link?.Dispose(); link = new Worker.Link(game.AppId); await Reload(); };
         iconTimer.Tick += async (_, _) => await LoadIcons();
-        timedTimer.Tick += async (_, _) => await TimedStep();
         PreviewKeyDown += OnKey;
 
         Loaded += async (_, _) =>
         {
             DarkTitleBar();
             if (first != null) await Open(first);
+            _ = ShowUpdate();
             await Refresh();
         };
         Closing += (_, e) =>
         {
-            if (game != null && !CanLeave()) { e.Cancel = true; return; }
+            if (settings.Modern && !Tray.ConfirmQuit(() => WindowState = System.Windows.WindowState.Minimized)) { e.Cancel = true; return; }
             settings.Maximized = WindowState == System.Windows.WindowState.Maximized;
             if (WindowState == System.Windows.WindowState.Normal) (settings.Width, settings.Height) = ((int)Width, (int)Height);
             settings.Save();
         };
-        Closed += (_, _) => { clock.Stop(); iconTimer.Stop(); timedTimer.Stop(); link?.Dispose(); link = null; game = null; };
+        Closed += (_, _) => { clock.Stop(); iconTimer.Stop(); padTimer.Stop(); link?.Dispose(); link = null; game = null; };
     }
 
     [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
@@ -126,6 +138,61 @@ public partial class ModernWindow : System.Windows.Window
             choice.Checked += (_, _) => picked(index);
             panel.Children.Add(choice);
         }
+    }
+
+    async Task ShowUpdate()
+    {
+        if (await Updates.Check() is { } newer && IsLoaded)
+            (UpdateButton.Content, UpdateButton.Visibility) = ($"Get {newer}", Visibility.Visible);
+    }
+
+    // ---- controller ----
+
+    void OnPad()
+    {
+        var pressed = pad.Poll();
+        if (pressed == 0 || !IsActive) return;
+        bool Has(PadButton b) => (pressed & b) != 0;
+
+        if (game == null)
+        {
+            if (Has(PadButton.Left)) Move(-1);
+            if (Has(PadButton.Right)) Move(1);
+            if (Has(PadButton.LB)) NextChoice(Filters, -1);
+            if (Has(PadButton.RB)) NextChoice(Filters, 1);
+            if (Has(PadButton.Y)) NextChoice(Sorts, 1);
+            if (Has(PadButton.X)) FavoritePick();
+            if (Has(PadButton.A)) _ = OpenPick();
+            return;
+        }
+
+        if (Has(PadButton.B)) { CloseGame(); return; }
+        if (Has(PadButton.Up)) Focus(focus - 1);
+        if (Has(PadButton.Down)) Focus(focus + 1);
+        if (Has(PadButton.LB)) NextChoice(RowFilters, -1);
+        if (Has(PadButton.RB)) NextChoice(RowFilters, 1);
+        if (Has(PadButton.A) && focus >= 0 && focus < Rows.Items.Count)
+        {
+            var row = (AchievementRow)Rows.Items[focus];
+            row.Checked = !row.Checked;
+        }
+        if (Has(PadButton.Start)) _ = Save();
+    }
+
+    void Focus(int index)
+    {
+        if (Rows.Items.Count == 0) return;
+        foreach (var a in achievements) a.Focused = false;
+        focus = Math.Clamp(index, 0, Rows.Items.Count - 1);
+        ((AchievementRow)Rows.Items[focus]).Focused = true;
+        Rows.ScrollIntoView(Rows.Items[focus]);
+    }
+
+    static void NextChoice(Panel panel, int step)
+    {
+        var all = panel.Children.OfType<RadioButton>().ToList();
+        int now = all.FindIndex(r => r.IsChecked == true);
+        all[(now + step + all.Count) % all.Count].IsChecked = true;
     }
 
     // ---- library ----
@@ -273,17 +340,10 @@ public partial class ModernWindow : System.Windows.Window
         await Reload();
     }
 
-    bool CanLeave() => queue.Count == 0 || System.Windows.Forms.MessageBox.Show(
-        $"A timed unlock still has {queue.Count} to go. Stop it?", "Laurel",
-        System.Windows.Forms.MessageBoxButtons.YesNo) == System.Windows.Forms.DialogResult.Yes;
-
     void CloseGame()
     {
-        if (game == null || !CanLeave()) return;
+        if (game == null) return;
         iconTimer.Stop();
-        timedTimer.Stop();
-        queue.Clear();
-        LockForTimed(false);
         game = null;
         link.Dispose();
         link = null;
@@ -358,7 +418,12 @@ public partial class ModernWindow : System.Windows.Window
         };
     }
 
-    void FillRows() => Rows.ItemsSource = Shown().ToList();
+    void FillRows()
+    {
+        foreach (var a in achievements) a.Focused = false;
+        focus = -1;
+        Rows.ItemsSource = Shown().ToList();
+    }
 
     void CheckShown(bool value)
     {
@@ -445,78 +510,22 @@ public partial class ModernWindow : System.Windows.Window
 
     // ---- timed unlock ----
 
-    // while it runs only Stop and Back work
-    void LockForTimed(bool on)
-    {
-        StopButton.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-        Rows.IsEnabled = StatsPanel.IsEnabled = !on;
-    }
-
     async Task StartTimed()
     {
         if (busy || achievements.Count == 0) return;
-        var picked = achievements.Where(a => a.Open && !a.State.Unlocked && a.Checked).ToList();
+        var picked = achievements.Where(a => a.Open && !a.State.Unlocked && a.Checked && !Runner.Queued(game.AppId, a.State.Id))
+            .Select(a => a.State).ToList();
         if (picked.Count == 0)
         {
             GameStatus.Text = "Tick the locked achievements you want first, then press Timed unlock.";
             return;
         }
-
-        using var dialog = new TimedDialog(picked.Count);
-        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
-        if (dialog.CommonFirst) picked = picked.OrderByDescending(a => a.State.Percent).ToList();
-
-        var current = link;
-        var backup = await current.Ask(new Request("backup"));
-        if (current != link) return;
-        if (backup.Error != null) { GameStatus.Text = backup.Error; return; }
-
-        var waits = dialog.Waits(picked.Count);
-        queue.Clear();
-        for (int i = 0; i < picked.Count; i++) queue.Enqueue((picked[i], waits[i]));
-        timedTotal = picked.Count;
-        timedFailed = 0;
-        nextUnlock = DateTime.Now + waits[0];
-        Busy(true);
-        LockForTimed(true);
-        timedTimer.Start();
-        await TimedStep();
-    }
-
-    async Task TimedStep()
-    {
-        if (queue.Count == 0) return;
-        var next = queue.Peek().Row.State;
-        var left = nextUnlock - DateTime.Now;
-        if (left > TimeSpan.Zero)
+        if (TimedDialog.Ask(game.AppId, game.Name, picked))
         {
-            GameStatus.Text = $"Timed unlock: {timedTotal - queue.Count} of {timedTotal} done. " +
-                              $"Next is \"{next.Name}\" in {(int)left.TotalHours:00}:{left:mm\\:ss}.";
-            return;
+            GameStatus.Text = $"Added {picked.Count} to the queue.";
+            TimedForm.Open();
         }
-
-        timedTimer.Stop();
-        var current = link;
-        var reply = await current.Ask(new Request("save", Achievements: new() { [next.Id] = true }, NoBackup: true));
-        if (current != link || queue.Count == 0) return;
-        if (reply.Error != null) { StopTimed(reply.Error); return; }
-        if (reply.Message.Contains("refused")) timedFailed++;
-
-        queue.Dequeue();
-        if (queue.Count > 0)
-        {
-            nextUnlock = DateTime.Now + queue.Peek().Wait;
-            timedTimer.Start();
-        }
-        else StopTimed(timedFailed > 0 ? $"Timed unlock done. Steam refused {timedFailed}." : "Timed unlock done.");
-    }
-
-    void StopTimed(string message)
-    {
-        timedTimer.Stop();
-        queue.Clear();
-        LockForTimed(false);
-        _ = Reload(message);
+        await Task.CompletedTask;
     }
 
     void OnKey(object sender, KeyEventArgs e)
@@ -531,7 +540,7 @@ public partial class ModernWindow : System.Windows.Window
         else if (e.Key == Key.F5)
         {
             if (game == null) _ = Refresh();
-            else if (queue.Count == 0) _ = Reload();
+            else _ = Reload();
             e.Handled = true;
         }
     }

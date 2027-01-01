@@ -15,12 +15,7 @@ sealed class GameView : UserControl
     readonly TextBox search = new() { Width = 220, PlaceholderText = "Search (Ctrl+F)" };
     readonly ComboBox filter = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 120, FlatStyle = FlatStyle.Flat };
     readonly ComboBox sort = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 140, FlatStyle = FlatStyle.Flat };
-    readonly Button statsButton, retry, stop;
-    readonly System.Windows.Forms.Timer timedTimer = new() { Interval = 1000 };
-    readonly Queue<(AchievementState Achievement, TimeSpan Wait)> queue = new();
-    DateTime nextUnlock;
-    int timedTotal, timedFailed;
-    public bool Running => queue.Count > 0;
+    readonly Button statsButton, retry;
     readonly List<Control> actions = new();
     readonly ImageList icons = new() { ImageSize = new Size(40, 40), ColorDepth = ColorDepth.Depth32Bit };
     readonly System.Windows.Forms.Timer iconTimer = new() { Interval = 400 };
@@ -72,9 +67,8 @@ sealed class GameView : UserControl
         bar.Controls.Add(Button("Restore", Restore));
         bar.Controls.Add(Button("Save to Steam (Ctrl+S)", () => _ = Save()));
         bar.Controls.Add(Button("Timed unlock", () => _ = StartTimed()));
-        stop = Button("Stop timed unlock", () => StopTimed("Stopped."), false);
-        stop.Visible = false;
-        bar.Controls.Add(stop);
+        bar.Controls.Add(Button("Queue", TimedForm.Open, false));
+        bar.Controls.Add(Button("History", HistoryForm.Open, false));
         retry = Button("Try again", () => _ = Reconnect(), false);
         retry.Visible = false;
         bar.Controls.Add(retry);
@@ -96,7 +90,6 @@ sealed class GameView : UserControl
         filter.SelectedIndexChanged += (_, _) => Fill();
         sort.SelectedIndexChanged += (_, _) => Fill();
         iconTimer.Tick += async (_, _) => await LoadIcons();
-        timedTimer.Tick += async (_, _) => await TimedStep();
     }
 
     Button Button(string text, Action click, bool needsSteam = true)
@@ -112,7 +105,6 @@ sealed class GameView : UserControl
         switch (keys)
         {
             case Keys.Escape: Back?.Invoke(); return true;
-            case Keys.Control | Keys.S or Keys.F5 when Running: return true;
             case Keys.Control | Keys.F: search.Focus(); search.SelectAll(); return true;
             case Keys.Control | Keys.S: _ = Save(); return true;
             case Keys.F5: _ = Reload(); return true;
@@ -322,75 +314,21 @@ sealed class GameView : UserControl
         else await Reload(reply.Message);
     }
 
-    // true when it is fine to leave, asking first if a timed unlock is going
-    public bool CanLeave() => !Running || MessageBox.Show(this,
-        $"A timed unlock still has {queue.Count} to go. Stop it?", "Laurel", MessageBoxButtons.YesNo) == DialogResult.Yes;
-
     async Task StartTimed()
     {
         if (busy || achievements.Count == 0) return;
-        var picked = achievements.Where(a => !a.Protected && !a.Unlocked && wanted[a.Id]).ToList();
+        var picked = achievements.Where(a => !a.Protected && !a.Unlocked && wanted[a.Id] && !Runner.Queued(appId, a.Id)).ToList();
         if (picked.Count == 0)
         {
             status.Text = "Tick the locked achievements you want first, then press Timed unlock.";
             return;
         }
-
-        using var dialog = new TimedDialog(picked.Count);
-        if (dialog.ShowDialog(this) != DialogResult.OK) return;
-        if (dialog.CommonFirst) picked = picked.OrderByDescending(a => a.Percent).ToList();
-
-        var backup = await link.Ask(new Request("backup"));
-        if (backup.Error != null) { status.Text = backup.Error; return; }
-
-        var waits = dialog.Waits(picked.Count);
-        queue.Clear();
-        for (int i = 0; i < picked.Count; i++) queue.Enqueue((picked[i], waits[i]));
-        timedTotal = picked.Count;
-        timedFailed = 0;
-        nextUnlock = DateTime.Now + waits[0];
-        Busy(true);
-        view.Enabled = grid.Enabled = false;
-        stop.Visible = true;
-        timedTimer.Start();
-        await TimedStep();
-    }
-
-    // waits count from the last unlock, so a sleeping PC doesn't dump them all at once
-    async Task TimedStep()
-    {
-        if (!Running) return;
-        var (next, _) = queue.Peek();
-        var left = nextUnlock - DateTime.Now;
-        if (left > TimeSpan.Zero)
+        if (TimedDialog.Ask(appId, title.Text, picked))
         {
-            status.Text = $"Timed unlock: {timedTotal - queue.Count} of {timedTotal} done. " +
-                          $"Next is \"{next.Name}\" in {(int)left.TotalHours:00}:{left:mm\\:ss}.";
-            return;
+            status.Text = $"Added {picked.Count} to the queue.";
+            TimedForm.Open();
         }
-
-        timedTimer.Stop();
-        var reply = await link.Ask(new Request("save", Achievements: new() { [next.Id] = true }, NoBackup: true));
-        if (IsDisposed || !Running) return;
-        if (reply.Error != null) { StopTimed(reply.Error); return; }
-        if (reply.Message.Contains("refused")) timedFailed++;
-
-        queue.Dequeue();
-        if (Running)
-        {
-            nextUnlock = DateTime.Now + queue.Peek().Wait;
-            timedTimer.Start();
-        }
-        else StopTimed(timedFailed > 0 ? $"Timed unlock done. Steam refused {timedFailed}." : "Timed unlock done.");
-    }
-
-    void StopTimed(string message)
-    {
-        timedTimer.Stop();
-        queue.Clear();
-        stop.Visible = false;
-        view.Enabled = grid.Enabled = true;
-        _ = Reload(message);
+        await Task.CompletedTask;
     }
 
     protected override void Dispose(bool disposing)
@@ -398,7 +336,6 @@ sealed class GameView : UserControl
         if (disposing)
         {
             iconTimer.Dispose();
-            timedTimer.Dispose();
             link?.Dispose();
             icons.Dispose();
         }

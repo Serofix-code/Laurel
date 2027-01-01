@@ -24,9 +24,19 @@ sealed class MainForm : Form
             Theme.Apply(this);
             await library.Reload();
         };
+        Tray.Restore = () =>
+        {
+            Show();
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            Activate();
+        };
+        Tray.Quit = () => { Runner.SetPaused(true); Close(); };
+        Resize += (_, _) => { if (WindowState == FormWindowState.Minimized && Runner.Active) Hide(); };
         FormClosing += (_, e) =>
         {
-            if (game?.CanLeave() == false) { e.Cancel = true; return; }
+            bool switching = Settings.Current.Modern;
+            if (!switching && e.CloseReason == CloseReason.UserClosing && !Tray.ConfirmQuit(() => WindowState = FormWindowState.Minimized))
+            { e.Cancel = true; return; }
             settings.Maximized = WindowState == FormWindowState.Maximized;
             if (WindowState == FormWindowState.Normal) (settings.Width, settings.Height) = (ClientSize.Width, ClientSize.Height);
             settings.Save();
@@ -49,7 +59,7 @@ sealed class MainForm : Form
 
     void CloseGame()
     {
-        if (game == null || !game.CanLeave()) return;
+        if (game == null) return;
         var old = game;
         game = null;
         library.Visible = true;

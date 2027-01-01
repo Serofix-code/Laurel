@@ -15,11 +15,16 @@ Pick a game, tick the achievements you want, press Save to Steam. Unticking lock
 * Lists your games with their art and your progress
 * Search, filters, sorting, favorites and recently opened
 * Achievement icons, unlock dates and how many players have each one
-* Timed unlock, which gives the ticked achievements one by one over the hours you choose
+* Timed unlock, which gives the ticked achievements one by one over the hours you choose. Queue several games, pause and resume, and leave it in the tray
+* Finish next sorting, to see which games are quickest to complete
+* History of everything Laurel changed, with undo
+* Tells you when there is a newer version (it asks GitHub when it starts)
+* Controller support in the modern view
 * Stats editor
 * Backup and restore
 * Dark and light mode
-* An optional modern view, like a console menu. Press Modern view at the top to switch, and Classic view to go back
+* An optional modern view, like a console menu. Laurel starts in the classic view, press Modern view at the top to switch
+* A PlayStation games filter for the ones PlayStation publishes on Steam
 
 ## Requirements
 
@@ -45,13 +50,17 @@ Windows may warn you the first time because the file isn't signed.
 | F5 | reload |
 | Esc | back to the list |
 
+## Controller
+
+In the modern view. Left and right pick a game, A opens, B goes back, X marks a favorite, Y changes the sorting, LB and RB change the filter. Inside a game, up and down move, A ticks and Start saves.
+
 ## Good to know
 
 Protected achievements are set by the game's server. Steam won't accept changes to them from your PC, so Laurel shows them but can't change them.
 
 PlayStation trophies are separate from Steam achievements. This only changes Steam.
 
-Timed unlock only runs while Laurel is open on that game and the PC is awake. Steam shows you as playing it. Sites that track achievements may still notice.
+Timed unlock only runs while Laurel is running and the PC is awake. If you quit, it waits for you to resume it. Steam shows you as playing it. Sites that track achievements may still notice.
 
 A backup is made before every save, in `%APPDATA%\Laurel\backups`. Restoring puts achievements back, but ones that get unlocked again will have a new date.
 

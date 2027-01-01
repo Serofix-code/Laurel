@@ -8,7 +8,7 @@ record Achievement(string Id, string Name, string Description, bool Hidden, bool
 record Stat(string Id, string Name, bool IsFloat, bool Protected, bool IncrementOnly);
 
 // Total is 0 when Steam hasn't fetched the achievements yet, Done is -1 without saved progress
-record Game(uint AppId, string Name, bool Installed, int Total, int Protected, int Done, bool NeedsName);
+record Game(uint AppId, string Name, bool Installed, int Total, int Protected, int Done, bool NeedsName, double Effort = -1);
 
 static class Steam
 {
@@ -171,6 +171,30 @@ static class Steam
         return null;
     }
 
+    // lower means quicker to finish: what is left, weighed by how many players got those
+    static double Effort(uint account, uint appId, int total, int done)
+    {
+        if (done < 0 || done >= total) return -1;
+        var percents = new List<double>();
+        try
+        {
+            string file = Path.Combine(Root, "userdata", account.ToString(), "config", "librarycache", appId + ".json");
+            if (File.Exists(file))
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                foreach (var pair in doc.RootElement.EnumerateArray())
+                    if (pair[0].GetString() == "achievements" && pair[1].GetProperty("data").TryGetProperty("vecUnachieved", out var left)
+                        && left.ValueKind == JsonValueKind.Array)
+                        foreach (var a in left.EnumerateArray())
+                            if (a.TryGetProperty("flAchieved", out var p) && p.TryGetDouble(out double value)) percents.Add(value);
+            }
+        }
+        catch (Exception e) when (e is IOException or JsonException or InvalidOperationException
+                                    or KeyNotFoundException or IndexOutOfRangeException) { }
+        double typical = percents.Count > 0 ? percents.Average() : 20;
+        return (total - done) / Math.Max(typical, 1);
+    }
+
     // owns is null when Steam isn't running, then everything found on disk is listed
     public static List<Game> Games(Func<uint, bool> owns)
     {
@@ -200,7 +224,7 @@ static class Steam
             }
 
             games.Add(new Game(id, local ?? known?.Name ?? schemaName ?? "App " + id, here, total,
-                list.Count(a => a.Protected), done, local == null && known == null));
+                list.Count(a => a.Protected), done, local == null && known == null, Effort(account, id, total, done)));
         }
         // games still waiting for a name go last
         return games.OrderBy(g => g.Name == "App " + g.AppId).ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList();

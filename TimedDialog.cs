@@ -37,7 +37,7 @@ sealed class TimedDialog : Form
         Wide(common);
         Wide(new Label
         {
-            Text = "Laurel has to stay open on this game, and the PC awake.\nSites that track achievements may still notice.",
+            Text = "Laurel has to stay running, in the tray is fine, and the PC awake.\nSites that track achievements may still notice.",
             AutoSize = true, Padding = new Padding(0, 8, 0, 8)
         });
 
@@ -53,7 +53,20 @@ sealed class TimedDialog : Form
         Load += (_, _) => Theme.Apply(this);
     }
 
-    public bool CommonFirst => common.Checked;
+    // asks how to spread them and puts them in the queue
+    public static bool Ask(uint appId, string game, List<AchievementState> picked)
+    {
+        using var dialog = new TimedDialog(picked.Count);
+        if (dialog.ShowDialog() != DialogResult.OK) return false;
+        if (dialog.common.Checked) picked = picked.OrderByDescending(a => a.Percent).ToList();
+        var waits = dialog.Waits(picked.Count);
+        Runner.Add(new TimedJob
+        {
+            AppId = appId, Game = game, Total = picked.Count,
+            Left = picked.Select((a, i) => new TimedItem(a.Id, a.Name, waits[i].TotalSeconds)).ToList()
+        });
+        return true;
+    }
 
     // the wait before each unlock, never shorter than the chosen minimum
     public List<TimeSpan> Waits(int count)

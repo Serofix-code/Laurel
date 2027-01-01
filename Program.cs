@@ -53,6 +53,11 @@ static class Program
         if (args.Length == 2 && args[0] == "--open" && uint.TryParse(args[1], out uint open))
             first = new Game(open, Steam.Name(open) ?? "App " + open, false, 0, 0, -1, false);
 
+        Settings.Current.Modern = false; // always starts in the classic view
+
+        Runner.Load();
+        Tray.Start();
+
         // each view closes itself to switch, so keep going while the choice changes
         bool modern;
         do
@@ -73,6 +78,8 @@ static class Program
             }
             first = null;
         } while (Settings.Current.Modern != modern);
+        Runner.Stop();
+        Tray.Dispose();
         return 0;
     }
 }

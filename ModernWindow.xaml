@@ -159,7 +159,10 @@
         <DockPanel x:Name="LibraryPage" Margin="48,22,48,28">
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <TextBox x:Name="GameSearch" Width="220" Style="{StaticResource Search}" Tag="Search (Ctrl+F)" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                    <TextBox x:Name="GameSearch" Width="160" Style="{StaticResource Search}" Tag="Search (Ctrl+F)" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                    <Button x:Name="UpdateButton" Margin="0,0,8,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                    <Button x:Name="QueueButton" Content="Queue" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    <Button x:Name="HistoryButton" Content="History" Margin="0,0,8,0" VerticalAlignment="Center"/>
                     <Button x:Name="RefreshButton" Content="Refresh" Margin="0,0,8,0" VerticalAlignment="Center"/>
                     <Button x:Name="ClassicButton" Content="Classic view" Margin="0,0,18,0" VerticalAlignment="Center"/>
                     <TextBlock x:Name="Clock" FontSize="18" VerticalAlignment="Center"/>
@@ -227,8 +230,8 @@
                 <Button x:Name="ReloadButton" Content="Reload"/>
                 <Button x:Name="BackupButton" Content="Backup"/>
                 <Button x:Name="RestoreButton" Content="Restore"/>
+                <Button x:Name="GameQueueButton" Content="Queue"/>
             </WrapPanel>
-            <Button x:Name="StopButton" DockPanel.Dock="Top" Content="Stop timed unlock" HorizontalAlignment="Left" Visibility="Collapsed"/>
             <Button x:Name="RetryButton" DockPanel.Dock="Top" Content="Try again" HorizontalAlignment="Left" Visibility="Collapsed"/>
 
             <DockPanel x:Name="Tools" DockPanel.Dock="Top" Margin="0,4,12,10">
@@ -245,7 +248,16 @@
                          VirtualizingPanel.ScrollUnit="Pixel">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <Border Background="{StaticResource Card}" CornerRadius="14" Padding="16,12" Margin="0,0,8,8">
+                            <Border CornerRadius="14" Padding="14,10" Margin="0,0,8,8" BorderThickness="2">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="{StaticResource Card}"/>
+                                        <Setter Property="BorderBrush" Value="Transparent"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Focused}" Value="True"><Setter Property="BorderBrush" Value="White"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
                                 <Grid Opacity="{Binding Fade}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>

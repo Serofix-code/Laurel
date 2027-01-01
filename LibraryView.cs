@@ -10,6 +10,9 @@ sealed class LibraryView : UserControl
     readonly ComboBox sort = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 170, FlatStyle = FlatStyle.Flat };
     readonly Button refresh = new() { Text = "Refresh", AutoSize = true };
     readonly Button modern = new() { Text = "Modern view", AutoSize = true };
+    readonly Button queueButton = new() { Text = "Queue", AutoSize = true };
+    readonly Button historyButton = new() { Text = "History", AutoSize = true };
+    readonly Button update = new() { AutoSize = true, Visible = false };
     readonly CheckBox dark = new() { Text = "Dark mode", AutoSize = true, Checked = Settings.Current.Dark, Padding = new Padding(8, 4, 0, 0) };
     readonly ListView view = new() { Dock = DockStyle.Fill, View = View.Tile, MultiSelect = false, BorderStyle = BorderStyle.None };
     readonly ImageList images = new() { ImageSize = Art.Size, ColorDepth = ColorDepth.Depth32Bit };
@@ -29,13 +32,13 @@ sealed class LibraryView : UserControl
         images.Images.Add("blank", Art.Blank());
         view.LargeImageList = images;
 
-        filter.Items.AddRange(new object[] { "All games", "Favorites", "Installed", "Not finished", "Finished", "Has protected" });
-        sort.Items.AddRange(new object[] { "Name", "Closest to finished", "Most achievements", "Recently opened" });
+        filter.Items.AddRange(new object[] { "All games", "Favorites", "Installed", "Not finished", "Finished", "Has protected", "PlayStation games" });
+        sort.Items.AddRange(new object[] { "Name", "Closest to finished", "Most achievements", "Recently opened", "Finish next" });
         filter.SelectedIndex = Math.Clamp(Settings.Current.Filter, 0, filter.Items.Count - 1);
         sort.SelectedIndex = Math.Clamp(Settings.Current.Sort, 0, sort.Items.Count - 1);
 
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(3) };
-        bar.Controls.AddRange(new Control[] { search, filter, sort, refresh, dark, modern });
+        bar.Controls.AddRange(new Control[] { search, filter, sort, refresh, dark, modern, queueButton, historyButton, update });
         Controls.Add(view);
         Controls.Add(bar);
         Controls.Add(status);
@@ -51,6 +54,13 @@ sealed class LibraryView : UserControl
         dark.CheckedChanged += (_, _) => { Settings.Current.Dark = dark.Checked; Theme.Apply(FindForm()); };
         view.ItemActivate += (_, _) => OpenSelected();
         modern.Click += (_, _) => SwitchView?.Invoke();
+        queueButton.Click += (_, _) => TimedForm.Open();
+        historyButton.Click += (_, _) => HistoryForm.Open();
+        update.Click += (_, _) => Updates.Show();
+        Load += async (_, _) =>
+        {
+            if (await Updates.Check() is { } newer && !IsDisposed) (update.Text, update.Visible) = ($"Get {newer}", true);
+        };
     }
 
     public bool Shortcut(Keys keys)

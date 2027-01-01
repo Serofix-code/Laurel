@@ -3,6 +3,13 @@ namespace Laurel;
 // what both views do with the list of games
 static class Library
 {
+    // games on Steam published by PlayStation
+    static readonly HashSet<uint> PlayStation = new()
+    {
+        394510, 553850, 1151640, 1259420, 1593500, 1599660, 1649240, 1659420, 1817070, 1817190,
+        1888930, 1895880, 2172010, 2215430, 2322010, 2420110, 2428810, 2531310, 2561580, 2651280
+    };
+
     // only games this account owns, when Steam is there to ask
     public static (List<Game>, string) Find()
     {
@@ -35,6 +42,7 @@ static class Library
             3 => shown.Where(g => !Finished(g)),
             4 => shown.Where(Finished),
             5 => shown.Where(g => g.Protected > 0),
+            6 => shown.Where(g => PlayStation.Contains(g.AppId)),
             _ => shown
         };
         // games arrive sorted by name, and OrderBy keeps that order for ties
@@ -43,6 +51,7 @@ static class Library
             1 => shown.OrderBy(Finished).ThenByDescending(g => g.Total > 0 ? (double)Math.Max(g.Done, 0) / g.Total : 0),
             2 => shown.OrderByDescending(g => g.Total),
             3 => shown.OrderBy(g => settings.Recent.IndexOf(g.AppId) is var i && i < 0 ? int.MaxValue : i),
+            4 => shown.OrderBy(g => g.Effort < 0).ThenBy(g => g.Effort),
             _ => shown
         };
     }

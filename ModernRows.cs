@@ -23,7 +23,8 @@ sealed class GameCard : Row
 sealed class AchievementRow : Row
 {
     ImageSource icon;
-    bool ticked;
+    bool ticked, focused;
+    public bool Focused { get => focused; set { focused = value; Changed(nameof(Focused)); } }
     public AchievementState State { get; init; }
     public string Name => State.Name;
     public string Description => State.Description;
