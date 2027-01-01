@@ -1,4 +1,5 @@
 bin/
 obj/
+preview/
 *.dll
 *.exe

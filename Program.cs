@@ -49,10 +49,30 @@ static class Program
             return 0;
         }
 
-        var form = new MainForm();
+        Game first = null;
         if (args.Length == 2 && args[0] == "--open" && uint.TryParse(args[1], out uint open))
-            form.Shown += (_, _) => form.Open(new Game(open, Steam.Name(open) ?? "App " + open, false, 0, 0, -1, false));
-        Application.Run(form);
+            first = new Game(open, Steam.Name(open) ?? "App " + open, false, 0, 0, -1, false);
+
+        // each view closes itself to switch, so keep going while the choice changes
+        bool modern;
+        do
+        {
+            modern = Settings.Current.Modern;
+            if (modern)
+            {
+                var window = new ModernWindow(first);
+                System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(window);
+                window.ShowDialog();
+            }
+            else
+            {
+                var form = new MainForm();
+                var game = first;
+                if (game != null) form.Shown += (_, _) => form.Open(game);
+                Application.Run(form);
+            }
+            first = null;
+        } while (Settings.Current.Modern != modern);
         return 0;
     }
 }

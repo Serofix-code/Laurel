@@ -5,6 +5,7 @@ namespace Laurel;
 class Settings
 {
     public bool Dark { get; set; } = true;
+    public bool Modern { get; set; }
     public int Width { get; set; } = 1200;
     public int Height { get; set; } = 760;
     public bool Maximized { get; set; }
@@ -13,7 +14,8 @@ class Settings
     public List<uint> Favorites { get; set; } = new();
     public List<uint> Recent { get; set; } = new();
 
-    public static readonly string Folder =
+    // LAUREL_DATA moves it, which keeps test runs away from the real settings
+    public static readonly string Folder = Environment.GetEnvironmentVariable("LAUREL_DATA") ??
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Laurel");
 
     static string FilePath => Path.Combine(Folder, "settings.json");

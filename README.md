@@ -8,6 +8,8 @@ Pick a game, tick the achievements you want, press Save to Steam. Unticking lock
 
 ![A game](screenshots/game.png)
 
+![Modern view](screenshots/modern.png)
+
 ## What it does
 
 * Lists your games with their art and your progress
@@ -17,6 +19,7 @@ Pick a game, tick the achievements you want, press Save to Steam. Unticking lock
 * Stats editor
 * Backup and restore
 * Dark and light mode
+* An optional modern view, like a console menu. Press Modern view at the top to switch, and Classic view to go back
 
 ## Requirements
 

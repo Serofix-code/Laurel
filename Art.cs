@@ -7,7 +7,7 @@ static class Art
 {
     public static readonly Size Size = new(184, 86);
 
-    static string Find(uint appId)
+    public static string Find(uint appId)
     {
         string dir = Path.Combine(Steam.Root, "appcache", "librarycache", appId.ToString());
         if (!Directory.Exists(dir)) return null;

@@ -17,6 +17,7 @@ sealed class MainForm : Form
 
         Controls.Add(library);
         library.Opened += Open;
+        library.SwitchView += () => { settings.Modern = true; Close(); };
 
         Load += async (_, _) =>
         {
