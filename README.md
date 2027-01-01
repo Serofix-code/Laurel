@@ -4,6 +4,14 @@ A small Steam achievement manager for Windows.
 
 Pick a game, tick the achievements you want, press Save to Steam. Unticking locks them again.
 
+* Game art, achievement icons and unlock dates
+* Filter and sort your games, with progress on each one
+* Stats editor
+* Backup and restore. A backup is also made before every save, in `%APPDATA%\Laurel\backups`
+* Dark and light mode
+
+Restoring puts achievements back, but ones that get unlocked again will have a new date.
+
 ## Need
 
 Windows, the .NET 9 desktop runtime, Steam running and logged in, and at least one installed 64 bit Steam game (Laurel uses its `steam_api64.dll`).
