@@ -19,7 +19,11 @@ static class Farm
     static readonly List<Session> sessions = new();
     static readonly System.Windows.Forms.Timer timer = new() { Interval = 1000 };
 
-    static Farm() => timer.Tick += (_, _) => Tick();
+    static Farm()
+    {
+        timer.Tick += (_, _) => Tick();
+        Changed += Discord.Update;
+    }
 
     public static IReadOnlyList<Session> Sessions => sessions;
     public static bool Active => sessions.Count > 0;

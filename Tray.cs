@@ -17,12 +17,13 @@ static class Tray
         menu.Items.Add("Hour farming", null, (_, _) => { Restore?.Invoke(); HoursForm.Open(); });
         menu.Items.Add("Timed unlock queue", null, (_, _) => { Restore?.Invoke(); TimedForm.Open(); });
         menu.Items.Add("Pause or resume", null, (_, _) => Runner.SetPaused(!Runner.Paused));
-        menu.Items.Add("Quit", null, (_, _) => { Farm.StopAll(); Quit?.Invoke(); });
+        menu.Items.Add("Quit", null, (_, _) => { Farm.StopAll(); Discord.SetFake(null); Quit?.Invoke(); });
         icon.ContextMenuStrip = menu;
         icon.DoubleClick += (_, _) => Restore?.Invoke();
 
         Runner.Changed += Update;
         Farm.Changed += Update;
+        Discord.Changed += Update;
         Farm.Finished += message => icon.ShowBalloonTip(5000, "Laurel", message, ToolTipIcon.Info);
         Runner.Finished += message => icon.ShowBalloonTip(5000, "Laurel", message, ToolTipIcon.Info);
         Update();
@@ -37,12 +38,12 @@ static class Tray
     }
 
     // something that should keep going in the tray
-    public static bool Busy => Runner.Active || Farm.Active;
+    public static bool Busy => Runner.Active || Farm.Active || Discord.Faking;
 
     // asks what closing should do while something is going, true means really quit
     public static bool ConfirmQuit(Action minimize)
     {
-        if (!Farm.Active && (!Runner.Active || Runner.Paused)) return true;
+        if (!Farm.Active && !Discord.Faking && (!Runner.Active || Runner.Paused)) return true;
         var answer = MessageBox.Show(
             "Laurel is still working. Keep it going in the tray?\n\nNo quits. Hour farming stops, a timed unlock can be resumed next time.",
             "Laurel", MessageBoxButtons.YesNoCancel);

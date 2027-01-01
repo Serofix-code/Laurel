@@ -53,6 +53,14 @@ static class Program
         if (args.Length == 2 && args[0] == "--open" && uint.TryParse(args[1], out uint open))
             first = new Game(open, Steam.Name(open) ?? "App " + open, false, 0, 0, -1, false);
 
+        // a second copy would farm on its own, and stopping a game in one leaves it running in the other
+        using var only = new Mutex(true, Environment.GetEnvironmentVariable("LAUREL_DATA") == null ? "LaurelWindow" : null, out bool alone);
+        if (!alone)
+        {
+            MessageBox.Show("Laurel is already running. Look for its icon by the clock, and quit it there if you want to start this one.", "Laurel");
+            return 0;
+        }
+
         Settings.Current.Modern = false; // always starts in the classic view
 
         Runner.Load();

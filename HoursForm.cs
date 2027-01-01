@@ -40,7 +40,15 @@ sealed class HoursForm : Form
         var stop = new Button { Text = "Stop selected", AutoSize = true };
         var stopAll = new Button { Text = "Stop all", AutoSize = true };
         var label = new Label { Text = "Hours (0 = until stopped)", AutoSize = true, Margin = new Padding(6, 8, 0, 0) };
+        var discord = new CheckBox { Text = "Show on Discord", AutoSize = true, Checked = Settings.Current.Discord, Margin = new Padding(6, 7, 0, 0) };
+        discord.CheckedChanged += (_, _) =>
+        {
+            Settings.Current.Discord = discord.Checked;
+            Settings.Current.Save();
+            Discord.Update();
+        };
         bar.Controls.AddRange(new Control[] { search, label, hours, start, stop, stopAll });
+        if (Discord.Available) bar.Controls.Add(discord);
 
         var split = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2 };
         split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
@@ -53,6 +61,7 @@ sealed class HoursForm : Form
         split.Controls.Add(running, 1, 1);
 
         Controls.Add(split);
+        if (Discord.Available) Controls.Add(FakeBar());
         Controls.Add(bar);
         Controls.Add(status);
 
@@ -76,6 +85,39 @@ sealed class HoursForm : Form
         };
         status.Text = "Reading your games...";
         Show_();
+    }
+
+    // playing something on Discord only, it doesn't have to be a game you own
+    FlowLayoutPanel FakeBar()
+    {
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(3, 0, 3, 3) };
+        var label = new Label { Text = "Fake playing on Discord", AutoSize = true, Margin = new Padding(3, 8, 3, 0) };
+        var name = new TextBox
+        {
+            Width = 300, PlaceholderText = "Any game", Text = Discord.Fake ?? "",
+            AutoCompleteMode = AutoCompleteMode.Suggest, AutoCompleteSource = AutoCompleteSource.CustomSource
+        };
+        var toggle = new Button { Text = Discord.Faking ? "Stop faking" : "Fake it", AutoSize = true };
+        void Set(string game)
+        {
+            Discord.SetFake(game);
+            toggle.Text = Discord.Faking ? "Stop faking" : "Fake it";
+        }
+        toggle.Click += (_, _) => Set(Discord.Faking ? null : name.Text);
+        name.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode != Keys.Enter) return;
+            e.SuppressKeyPress = true;
+            Set(name.Text);
+        };
+        // the names Discord knows, which get its own picture
+        Load += async (_, _) =>
+        {
+            var names = await Task.Run(DiscordGames.Names);
+            if (!IsDisposed) name.AutoCompleteCustomSource.AddRange(names);
+        };
+        bar.Controls.AddRange(new Control[] { label, name, toggle });
+        return bar;
     }
 
     async Task LoadGames()
