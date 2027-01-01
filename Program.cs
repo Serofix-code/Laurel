@@ -1,0 +1,39 @@
+namespace Laurel;
+
+static class Program
+{
+    [STAThread]
+    static int Main(string[] args)
+    {
+        ApplicationConfiguration.Initialize();
+
+        // read only checks, they write a text file and change nothing
+        if (args.Length == 2 && args[0] == "--list")
+        {
+            File.WriteAllLines(args[1], Steam.Games()
+                .Select(g => $"{g.AppId}\t{g.Total}\t{g.Protected}\t{g.Installed}\t{g.Name}"));
+            return 0;
+        }
+        if (args.Length == 3 && args[0] == "--check" && uint.TryParse(args[1], out uint checkId))
+        {
+            try
+            {
+                var list = Steam.Schema(checkId).List;
+                using var session = new SteamSession(checkId, list[0].Id);
+                File.WriteAllText(args[2], $"{list.Count(a => session.IsUnlocked(a.Id) == true)} of {list.Count} unlocked, api {Steam.FindApiDll()}");
+                return 0;
+            }
+            catch (Exception e)
+            {
+                File.WriteAllText(args[2], e.Message);
+                return 1;
+            }
+        }
+
+        if (args.Length == 2 && args[0] == "--game" && uint.TryParse(args[1], out uint id))
+            Application.Run(new GameForm(id));
+        else
+            Application.Run(new LibraryForm());
+        return 0;
+    }
+}
