@@ -17,6 +17,12 @@ static class Art
             .FirstOrDefault(f => f != null);
     }
 
+    public static bool HasCover(uint appId)
+    {
+        string dir = Path.Combine(Steam.Root, "appcache", "librarycache", appId.ToString());
+        return Directory.Exists(dir) && Directory.EnumerateFiles(dir, "library_600x900.jpg", SearchOption.AllDirectories).Any();
+    }
+
     // fitted into the tile without stretching
     public static Bitmap Load(uint appId)
     {

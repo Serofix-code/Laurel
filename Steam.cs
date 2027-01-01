@@ -1,13 +1,14 @@
 using Microsoft.Win32;
+using System.Text.Json;
 
 namespace Laurel;
 
-record Achievement(string Id, string Name, string Description, bool Protected, string Block, int Bit);
+record Achievement(string Id, string Name, string Description, bool Hidden, bool Protected, string Block, int Bit);
 
 record Stat(string Id, string Name, bool IsFloat, bool Protected, bool IncrementOnly);
 
-// Done is -1 when Steam has no saved progress for the game
-record Game(uint AppId, string Name, bool Installed, int Total, int Protected, int Done);
+// Total is 0 when Steam hasn't fetched the achievements yet, Done is -1 without saved progress
+record Game(uint AppId, string Name, bool Installed, int Total, int Protected, int Done, bool NeedsName);
 
 static class Steam
 {
@@ -74,6 +75,7 @@ static class Steam
                         list.Add(new Achievement(id,
                             Text(display, "name") ?? id,
                             Text(display, "desc") ?? "",
+                            display?.GetValueOrDefault("hidden")?.ToString() == "1",
                             (permission & 3) != 0, block, int.TryParse(index, out int n) ? n : 0));
                     }
                 }
@@ -131,43 +133,76 @@ static class Steam
         return value as string;
     }
 
-    // installed games plus everything Steam has cached achievement data for
-    public static List<Game> Games()
+    static HashSet<uint> Candidates(Dictionary<uint, (string Name, string Dir)> installed, uint account)
     {
-        var installed = Installed();
         var ids = new HashSet<uint>(installed.Keys);
+
         string stats = Path.Combine(Root, "appcache", "stats");
         if (Directory.Exists(stats))
             foreach (var file in Directory.GetFiles(stats, "UserGameStatsSchema_*.bin"))
-                if (uint.TryParse(Path.GetFileNameWithoutExtension(file).Split('_')[1], out uint id))
-                    ids.Add(id);
+                if (uint.TryParse(Path.GetFileNameWithoutExtension(file).Split('_')[1], out uint id)) ids.Add(id);
 
-        var games = new List<Game>();
-        uint account = AccountId();
-        foreach (uint id in ids)
-        {
-            var (schemaName, list, _) = Schema(id);
-            if (list.Count == 0) continue;
-            bool here = installed.TryGetValue(id, out var info);
-            games.Add(new Game(id, Name(id) ?? (here ? info.Name : schemaName) ?? "App " + id,
-                here, list.Count, list.Count(a => a.Protected), Done(account, id, list)));
-        }
-        return games.OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        foreach (var name in Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam\Apps")?.GetSubKeyNames() ?? [])
+            if (uint.TryParse(name, out uint id)) ids.Add(id);
+
+        string art = Path.Combine(Root, "appcache", "librarycache");
+        if (Directory.Exists(art))
+            foreach (var dir in Directory.GetDirectories(art))
+                if (uint.TryParse(Path.GetFileName(dir), out uint id)) ids.Add(id);
+
+        return ids;
     }
 
-    // Valve's steam_api64.dll isn't shipped with this app, so borrow the newest one
-    // from next to the exe or from an installed game
-    public static string FindApiDll()
+    // achievements unlocked and in total, from the library's own cache
+    static (int Done, int Total)? LibraryCache(uint account, uint appId)
     {
-        string local = Path.Combine(AppContext.BaseDirectory, "steam_api64.dll");
-        if (File.Exists(local)) return local;
+        try
+        {
+            string file = Path.Combine(Root, "userdata", account.ToString(), "config", "librarycache", appId + ".json");
+            if (!File.Exists(file)) return null;
+            using var doc = JsonDocument.Parse(File.ReadAllText(file));
+            foreach (var pair in doc.RootElement.EnumerateArray())
+                if (pair[0].GetString() == "achievements" && pair[1].GetProperty("data") is var data
+                    && data.TryGetProperty("nTotal", out var total))
+                    return (data.GetProperty("nAchieved").GetInt32(), total.GetInt32());
+        }
+        catch (Exception e) when (e is IOException or JsonException or InvalidOperationException
+                                    or KeyNotFoundException or IndexOutOfRangeException) { }
+        return null;
+    }
 
-        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, MaxRecursionDepth = 5 };
-        return Installed().Values
-            .Where(g => Directory.Exists(g.Dir))
-            .SelectMany(g => Directory.EnumerateFiles(g.Dir, "steam_api64.dll", options))
-            .OrderByDescending(f => new Version(System.Diagnostics.FileVersionInfo.GetVersionInfo(f) is var v
-                ? $"{v.FileMajorPart}.{v.FileMinorPart}.{v.FileBuildPart}.{v.FilePrivatePart}" : "0.0"))
-            .FirstOrDefault();
+    // owns is null when Steam isn't running, then everything found on disk is listed
+    public static List<Game> Games(Func<uint, bool> owns)
+    {
+        var installed = Installed();
+        uint account = AccountId();
+        var games = new List<Game>();
+
+        foreach (uint id in Candidates(installed, account))
+        {
+            if (id == 0 || (owns != null && !owns(id))) continue;
+            var (schemaName, list, _) = Schema(id);
+            var known = Names.Known(id);
+            bool here = installed.TryGetValue(id, out var info);
+            string local = Name(id) ?? (here ? info.Name : null);
+
+            int total = list.Count, done = -1;
+            if (total > 0) done = Done(account, id, list);
+            else
+            {
+                if (File.Exists(SchemaPath(id))) continue; // no achievements
+                var cached = LibraryCache(account, id);
+                if (cached is { Total: 0 }) continue;
+                if (cached is { } c) (done, total) = c;
+                else if (!Art.HasCover(id)) continue; // tools and add-ons have no cover
+                // the store knows nothing about most servers, betas and tools
+                if (known != null && (known.Name == null || known.Type != "game")) continue;
+            }
+
+            games.Add(new Game(id, local ?? known?.Name ?? schemaName ?? "App " + id, here, total,
+                list.Count(a => a.Protected), done, local == null && known == null));
+        }
+        // games still waiting for a name go last
+        return games.OrderBy(g => g.Name == "App " + g.AppId).ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 }

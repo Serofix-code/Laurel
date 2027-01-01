@@ -2,49 +2,57 @@ namespace Laurel;
 
 static class Program
 {
+    // hides progress and dates, for taking screenshots
+    public static readonly bool Demo = Environment.GetEnvironmentVariable("LAUREL_DEMO") == "1";
+
     [STAThread]
     static int Main(string[] args)
     {
+        if (args.Length == 2 && args[0] == "--worker" && uint.TryParse(args[1], out uint id))
+        {
+            Worker.Run(id);
+            return 0;
+        }
+
         ApplicationConfiguration.Initialize();
 
         // read only checks, they write a text file and change nothing
         if (args.Length == 2 && args[0] == "--list")
         {
-            File.WriteAllLines(args[1], Steam.Games()
-                .Select(g => $"{g.AppId}\t{g.Total}\t{g.Protected}\t{g.Installed}\t{g.Name}\t{g.Done}"));
-            return 0;
-        }
-        if (args.Length == 3 && args[0] == "--check" && uint.TryParse(args[1], out uint checkId))
-        {
             try
             {
-                var (_, list, stats) = Steam.Schema(checkId);
-                using var session = new SteamSession(checkId, list[0].Id);
-                var icons = new HashSet<string>();
-                for (int i = 0; i < 50 && icons.Count < list.Count; i++)
-                {
-                    foreach (var a in list)
-                        if (!icons.Contains(a.Id) && session.Icon(a.Id) != null) icons.Add(a.Id);
-                    session.Pump();
-                    Thread.Sleep(100);
-                }
-                File.WriteAllText(args[2],
-                    $"{list.Count(a => session.IsUnlocked(a.Id) == true)} of {list.Count} unlocked, " +
-                    $"{list.Count(a => session.UnlockTime(a.Id) > 0)} with dates, {icons.Count} icons, " +
-                    $"{stats.Count(s => session.ReadStat(s) != null)} of {stats.Count} stats read");
+                using var steam = new SteamClient();
+                File.WriteAllLines(args[1], Steam.Games(steam.OwnsApp)
+                    .Select(g => $"{g.AppId}\t{g.Total}\t{g.Protected}\t{g.Installed}\t{g.Name}\t{g.Done}"));
                 return 0;
             }
             catch (Exception e)
             {
-                File.WriteAllText(args[2], e.Message);
+                File.WriteAllText(args[1], e.Message);
                 return 1;
             }
         }
+        if (args.Length == 3 && args[0] == "--check" && uint.TryParse(args[1], out uint checkId))
+        {
+            var result = Task.Run(async () =>
+            {
+                using var link = new Worker.Link(checkId);
+                var state = await link.Ask(new Request("state"));
+                if (state.Error != null) return state.Error;
+                var icons = await link.Ask(new Request("icons", Ids: state.Achievements.Select(a => a.Id).ToList()));
+                var list = state.Achievements;
+                return $"{list.Count(a => a.Unlocked)} of {list.Count} unlocked, {list.Count(a => a.Time > 0)} with dates, " +
+                       $"{list.Count(a => a.Percent >= 0)} with percent, {icons.Icons?.Count} icons, " +
+                       $"{state.Stats.Count(s => s.Value != "")} of {state.Stats.Count} stats read";
+            }).Result;
+            File.WriteAllText(args[2], result);
+            return 0;
+        }
 
-        if (args.Length == 2 && args[0] == "--game" && uint.TryParse(args[1], out uint id))
-            Application.Run(new GameForm(id));
-        else
-            Application.Run(new LibraryForm());
+        var form = new MainForm();
+        if (args.Length == 2 && args[0] == "--open" && uint.TryParse(args[1], out uint open))
+            form.Shown += (_, _) => form.Open(new Game(open, Steam.Name(open) ?? "App " + open, false, 0, 0, -1, false));
+        Application.Run(form);
         return 0;
     }
 }

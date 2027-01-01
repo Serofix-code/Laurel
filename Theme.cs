@@ -7,21 +7,7 @@ static class Theme
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
     [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr window, string app, string ids);
 
-    public static readonly string Folder =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Laurel");
-
-    static string Setting => Path.Combine(Folder, "theme.txt");
-
-    // dark unless the user turned it off
-    public static bool Dark
-    {
-        get => !File.Exists(Setting) || File.ReadAllText(Setting).Trim() != "light";
-        set
-        {
-            Directory.CreateDirectory(Folder);
-            File.WriteAllText(Setting, value ? "dark" : "light");
-        }
-    }
+    static bool Dark => Settings.Current.Dark;
 
     static Color Back => Dark ? Color.FromArgb(27, 31, 38) : SystemColors.Window;
     static Color Bar => Dark ? Color.FromArgb(38, 44, 54) : SystemColors.Control;
@@ -36,12 +22,28 @@ static class Theme
         foreach (Control c in form.Controls) Paint(c);
     }
 
+    public static void Apply(Control root)
+    {
+        root.ForeColor = Fore;
+        root.BackColor = Bar;
+        foreach (Control c in root.Controls) Paint(c);
+    }
+
     // ListView column headers ignore colors, so they are drawn here
     public static void Headers(ListView view)
     {
         view.OwnerDraw = true;
-        view.DrawItem += (_, e) => e.DrawDefault = true;
-        view.DrawSubItem += (_, e) => e.DrawDefault = true;
+        // Windows paints hovered rows with black text, so all but the first column are drawn here
+        view.DrawSubItem += (_, e) =>
+        {
+            if (e.ColumnIndex == 0) { e.DrawDefault = true; return; }
+            using var back = new SolidBrush(e.Item.Selected ? (Dark ? Color.FromArgb(52, 72, 100) : SystemColors.Highlight) : Back);
+            e.Graphics.FillRectangle(back, e.Bounds);
+            var color = e.Item.ForeColor == Color.Gray ? Color.Gray
+                : e.Item.Selected && !Dark ? SystemColors.HighlightText : Fore;
+            TextRenderer.DrawText(e.Graphics, e.SubItem.Text, view.Font, Rectangle.Inflate(e.Bounds, -4, 0), color,
+                TextFormatFlags.WordBreak | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+        };
         view.DrawColumnHeader += (_, e) =>
         {
             using var brush = new SolidBrush(Bar);

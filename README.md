@@ -1,35 +1,71 @@
 # Laurel
 
-A small Steam achievement manager for Windows.
+A Steam achievement manager for Windows.
 
 Pick a game, tick the achievements you want, press Save to Steam. Unticking locks them again.
 
-* Game art, achievement icons and unlock dates
-* Filter and sort your games, with progress on each one
+![Game list](screenshots/library.png)
+
+![A game](screenshots/game.png)
+
+## What it does
+
+* Lists your games with their art and your progress
+* Search, filters, sorting, favorites and recently opened
+* Achievement icons, unlock dates and how many players have each one
+* Timed unlock, which gives the ticked achievements one by one over the hours you choose
 * Stats editor
-* Backup and restore. A backup is also made before every save, in `%APPDATA%\Laurel\backups`
+* Backup and restore
 * Dark and light mode
 
-Restoring puts achievements back, but ones that get unlocked again will have a new date.
+## Requirements
 
-## Need
+* Windows 10 or 11, 64 bit
+* Steam installed, running and logged in
+* The games have to be on the account you're logged in to
 
-Windows, the .NET 9 desktop runtime, Steam running and logged in, and at least one installed 64 bit Steam game (Laurel uses its `steam_api64.dll`).
+You don't need .NET or any game files. The game doesn't have to be installed.
 
-## Build
+## Get it
 
-    dotnet build -c Release
+Download `Laurel.exe` from the releases page and run it.
+
+Windows may warn you the first time because the file isn't signed.
+
+## Keys
+
+| Key | |
+| --- | --- |
+| Ctrl+F | search |
+| Ctrl+D | favorite |
+| Ctrl+S | save to Steam |
+| F5 | reload |
+| Esc | back to the list |
 
 ## Good to know
 
-Some achievements are protected. The game's server sets them and Steam won't accept changes from your PC. Laurel shows them but can't change them.
+Protected achievements are set by the game's server. Steam won't accept changes to them from your PC, so Laurel shows them but can't change them.
 
 PlayStation trophies are separate from Steam achievements. This only changes Steam.
 
-The list shows installed games and games Steam has already saved achievement data for.
+Timed unlock only runs while Laurel is open on that game and the PC is awake. Steam shows you as playing it. Sites that track achievements may still notice.
+
+A backup is made before every save, in `%APPDATA%\Laurel\backups`. Restoring puts achievements back, but ones that get unlocked again will have a new date.
+
+For games Steam has no name for on your PC, Laurel asks the Steam store.
+
+The list comes from what Steam has saved on your PC. If a game is missing, open it once in Steam and press Refresh.
 
 Use it at your own risk, mostly with online games.
+
+## Build
+
+You need the .NET 9 SDK.
+
+    dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
 
 ## License
 
 The source code is public. See LICENSE for what you can do with it.
+
+Steam is a trademark of Valve. Laurel is not made or approved by Valve.
